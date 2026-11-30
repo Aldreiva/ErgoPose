@@ -9,3 +9,6 @@ models/
 # Alat bantu lokal, bukan bagian aplikasi
 .claude/
 graphify-out/
+
+# Foto uji dapat berisi wajah orang, jangan diunggah ke repo publik
+foto_uji/
