@@ -138,34 +138,48 @@ Hasilnya tampil di terminal dan disimpan sebagai CSV di folder `hasil_uji`. Peng
 1. Galat fungsi sudut pada 10.000 sudut acak (5 *seed*).
 2. Sebaran skor akhir dari 96 kombinasi skor bagian tubuh.
 3. Hasil dan waktu proses setiap foto asli.
-4. Perbandingan tanpa CLAHE (*baseline*) dan dengan CLAHE pada 22 variasi gangguan untuk setiap foto.
+4. Perbandingan tanpa CLAHE (*baseline*) dan dengan CLAHE pada 22 variasi gangguan untuk setiap foto, termasuk perbandingan khusus variasi yang berhasil diproses oleh kedua alur.
 5. Simulasi pengaruh galat sudut terhadap skor (5 *seed*).
 
 Folder `foto_uji` tidak ikut diunggah ke GitHub karena dapat berisi foto orang. Dapatkan persetujuan orang yang difoto sebelum memakai fotonya.
 
 ### Hasil pengujian awal
 
-Pengujian ini memakai tiga foto dengan total 66 variasi gangguan untuk setiap alur.
+Pengujian ini memakai tiga foto dengan total 66 variasi gangguan untuk setiap alur. Fotonya diambil dari folder `images/train` di dataset Kaggle [Posture Keypoints Detection - Photos & Labels](https://www.kaggle.com/datasets/melsmm/posture-keypoints-detection) versi 4 dari Mels Makhmudov:
+
+| Foto | Nama file |
+| --- | --- |
+| Citra 1 | `istockphoto-73505451-612x612.jpg` |
+| Citra 2 | `istockphoto-120185409-612x612.jpg` |
+| Citra 3 | `istockphoto-155433134-612x612.jpg` |
+
+Proyek ini tidak melatih model dengan dataset tersebut, dan label datasetnya belum dipakai.
 
 | Ukuran | Tanpa CLAHE (*baseline*) | Dengan CLAHE |
 | --- | ---: | ---: |
 | Variasi yang berhasil diproses | 71,2% (47/66) | 72,7% (48/66) |
-| Rata-rata selisih sudut | 4,84° | 7,33° |
-| Kategori risiko tetap sama | 65,2% (43/66) | 66,7% (44/66) |
+| Kategori risiko tetap sama (dari 66 variasi) | 65,2% (43/66) | 66,7% (44/66) |
+| Rata-rata selisih sudut* | 4,60° | 5,38° |
+| Median selisih sudut* | 4,17° | 4,17° |
+| Skor akhir tetap sama* | 91,3% (42/46) | 76,1% (35/46) |
 
-- Hasil pembandingnya adalah **keluaran aplikasi pada foto asli tanpa CLAHE**. Artinya, pengujian ini mengukur **konsistensi, bukan akurasi**. Hasil aplikasi belum dibandingkan dengan pengukuran manual atau penilaian ahli.
-- Rata-rata selisih sudut hanya dihitung dari variasi yang berhasil diproses. Variasi yang gagal dihitung sebagai kategori yang tidak sama.
-- Semua kegagalan tanpa CLAHE terjadi pada foto yang diberi derau (*noise*). CLAHE sedikit mengurangi selisih pada foto yang digelapkan, tetapi memperbesarnya secara keseluruhan. Di aplikasi, CLAHE tidak aktif secara bawaan.
-- Waktu analisis inti sekitar 26 ms per foto pada laptop Intel Core i7-12650H. Angka ini tidak mencakup pemuatan model, pembuatan anotasi, dan tampilan web.
+\* Dihitung dari 46 variasi yang berhasil diproses oleh kedua alur.
 
-Ketiga foto tersebut juga dipakai saat menentukan batas validasi pose, jadi bukan data uji independen. Foto itu tidak disertakan di repositori. **Tanpa foto yang sama, angka pada tabel tidak dapat direproduksi persis.** Dengan foto yang sama, pengujian ulang pada instalasi baru di laptop yang sama memberikan hasil yang sama, kecuali waktu proses. Pengujian 1, 2, dan simulasi galat dari literatur pada pengujian 5 tidak bergantung pada isi foto, tetapi skrip tetap membutuhkan minimal satu foto yang dapat dianalisis. Waktu proses dapat berbeda di setiap perangkat.
+- Setiap alur dibandingkan dengan **hasilnya sendiri pada foto asli**: tanpa CLAHE dengan tanpa CLAHE, dan dengan CLAHE dengan CLAHE. Artinya, pengujian ini mengukur **konsistensi, bukan akurasi**. Hasil aplikasi belum dibandingkan dengan pengukuran manual atau penilaian ahli.
+- Pada perbandingan kategori dari 66 variasi, variasi yang gagal diproses dihitung sebagai kategori yang tidak sama.
+- Semua kegagalan tanpa CLAHE terjadi pada foto yang diberi derau (*noise*). CLAHE mengurangi selisih pada foto yang digelapkan, tetapi memperbesarnya pada foto berderau, sehingga manfaatnya belum konsisten. Data tiga foto juga terlalu sedikit untuk kesimpulan umum. Di aplikasi, CLAHE tidak aktif secara bawaan.
+- Waktu analisis inti sekitar 24 ms per foto pada laptop Intel Core i7-12650H. Angka ini tidak mencakup pemuatan model, pembuatan anotasi, dan tampilan web.
+
+Ketiga foto tersebut juga dipakai saat menentukan batas validasi pose, jadi bukan data uji independen. Untuk mengulang pengujian, salin hanya ketiga file tersebut ke folder `foto_uji`. Pada laptop yang sama, pengujian ulang dengan file dari dataset memberikan hasil yang sama, kecuali waktu proses. Perangkat lain dapat memberikan hasil yang sedikit berbeda. **Tanpa foto yang sama, angka pada tabel tidak dapat direproduksi.** Pengujian 1, 2, dan simulasi galat dari literatur pada pengujian 5 tidak bergantung pada isi foto, tetapi skrip tetap membutuhkan minimal satu foto yang dapat dianalisis.
+
+**Catatan lisensi:** halaman Kaggle mencantumkan lisensi Apache 2.0, tetapi nama ketiga file menunjukkan bahwa fotonya kemungkinan berasal dari iStock. Lisensi di Kaggle belum memastikan izin penggunaan foto aslinya, jadi foto tersebut tidak disertakan di repositori. Periksa izinnya sebelum menggunakan atau membagikan foto tersebut.
 
 ## Keterbatasan
 
-- **Faktor yang belum dinilai:** postur dan puntiran pergelangan serta kaki diberi skor 1, sedangkan otot dan beban diberi skor 0. Akibatnya, skor 6 dan 7 tidak mungkin muncul, dan risiko duduk lama dapat dinilai terlalu rendah.
+- **Faktor yang belum dinilai:** postur dan puntiran pergelangan serta kaki diberi skor 1, sedangkan otot, beban, dan skor penyesuaian (misalnya untuk puntiran badan) diberi skor 0. Akibatnya, skor 6 dan 7 tidak mungkin muncul, dan risiko duduk lama dapat dinilai terlalu rendah.
 - **Perbedaan dari RULA:**
   - Punggung 0–10° diberi skor 1, sedangkan RULA hanya memberi skor 1 untuk posisi tegak (0°).
-  - Sudut tidak memiliki arah, jadi leher yang menengadah atau lengan yang bergerak ke belakang belum dapat dibedakan dari gerakan ke depan.
+  - Sudut tidak memiliki arah, jadi leher yang menengadah atau lengan yang bergerak ke belakang belum dapat dibedakan dari gerakan ke depan. Posisi bersandar ke belakang juga dinilai sama dengan membungkuk.
   - Nilai yang tepat berada di batas mendapat skor yang lebih rendah, sedangkan pedoman RULA menyarankan skor yang lebih tinggi.
 - **Pengukuran 2D:** kemiringan kamera dapat mengubah sudut punggung. Perubahan kecil di dekat batas juga dapat mengubah skor.
 - **Pengujian:** data masih sedikit. Akurasi sudut, mode video, dan penolakan foto asli yang tidak sesuai belum diuji secara kuantitatif.

@@ -2,8 +2,8 @@
 
     python tests/evaluasi_awal.py <folder_foto> [folder_hasil]
 
-Catatan: uji ketahanan mengukur KONSISTENSI terhadap hasil citra asli, bukan akurasi terhadap
-pengukuran manual. Akurasi baru bisa dihitung bila tersedia sudut acuan dari penilai.
+Catatan: uji ketahanan mengukur KONSISTENSI terhadap hasil citra asli pada alur yang sama
+(tanpa atau dengan CLAHE), bukan akurasi terhadap pengukuran manual. Akurasi baru bisa dihitung bila tersedia sudut acuan dari penilai.
 """
 import itertools
 import sys
@@ -106,10 +106,13 @@ def uji_citra(folder):
     berkas = sorted(p for p in Path(folder).iterdir() if p.suffix.lower() in {".jpg", ".jpeg", ".png"})
     for p in berkas:
         img = cv2.imread(str(p))
-        acuan = analisis(detektor, img)
-        if acuan["status"] != "ok":
-            print(f"Dilewati ({acuan['status']}):", p.name)
+        # tiap alur dibandingkan dengan hasil citra aslinya sendiri agar perbandingan CLAHE adil
+        per_alur = {clahe: analisis(detektor, img, clahe) for clahe in (False, True)}
+        gagal = [a["status"] for a in per_alur.values() if a["status"] != "ok"]
+        if gagal:
+            print(f"Dilewati ({gagal[0]}):", p.name)
             continue
+        acuan = per_alur[False]
         waktu = []
         for _ in range(30):
             t0 = time.perf_counter()
@@ -122,15 +125,16 @@ def uji_citra(folder):
             "grup_a": hasil["grup_a"], "grup_b": hasil["grup_b"], "skor_akhir": hasil["skor_akhir"],
             "kategori": hasil["kategori"], "waktu_ms": np.mean(waktu) * 1000, "waktu_sd_ms": np.std(waktu, ddof=1) * 1000,
         })
-        for (nama, g), clahe in itertools.product([("Tanpa gangguan", img), *gangguan(img)], (False, True)):
-            h = analisis(detektor, g, clahe)
-            b = {"citra": p.name, "gangguan": nama, "clahe": clahe, "status": h["status"]}
+        varian = enumerate([("Tanpa gangguan", img), *gangguan(img)])
+        for (no, (nama, g)), clahe in itertools.product(varian, (False, True)):
+            h, asli = analisis(detektor, g, clahe), per_alur[clahe]
+            b = {"citra": p.name, "varian": no, "gangguan": nama, "clahe": clahe, "status": h["status"]}
             if h["status"] == "ok":
                 b["skor_akhir"] = h["hasil"]["skor_akhir"]
                 b.update({s: h[s] for s in SUDUT})
-                b.update({f"d_{s}": abs(h[s] - acuan[s]) for s in SUDUT})
-                b["skor_sama"] = h["hasil"]["skor_akhir"] == hasil["skor_akhir"]
-                b["kategori_sama"] = h["hasil"]["kategori"] == hasil["kategori"]
+                b.update({f"d_{s}": abs(h[s] - asli[s]) for s in SUDUT})
+                b["skor_sama"] = h["hasil"]["skor_akhir"] == asli["hasil"]["skor_akhir"]
+                b["kategori_sama"] = h["hasil"]["kategori"] == asli["hasil"]["kategori"]
             baris.append(b)
     return pd.DataFrame(dasar), pd.DataFrame(baris)
 
@@ -148,6 +152,24 @@ def ringkas_ketahanan(df):
         **{f"d_{s}": (f"d_{s}", "mean") for s in SUDUT},
         skor_sama=("skor_sama", "mean"), kategori_sama=("kategori_sama", "mean"),
     ).reset_index()
+
+
+def ringkas_berpasangan(df):
+    """Bandingkan kedua alur hanya pada varian yang berhasil diproses oleh keduanya."""
+    df = df[df["gangguan"] != "Tanpa gangguan"].copy()
+    df["selisih"] = df[[f"d_{s}" for s in SUDUT]].mean(axis=1)
+    df = df[df.groupby(["citra", "varian"])["status"].transform(lambda x: x.eq("ok").all())]
+    baris = []
+    for data, d in (("semua", df), ("tanpa derau", df[~df["gangguan"].str.contains("Derau")])):
+        lebar = d.pivot(index=["citra", "varian"], columns="clahe", values="selisih")
+        for clahe, x in d.groupby("clahe"):
+            baris.append({
+                "data": data, "clahe": clahe, "n": len(x), "selisih_rata": x["selisih"].mean(),
+                "selisih_median": x["selisih"].median(), "skor_sama": x["skor_sama"].eq(True).sum(),
+                "kategori_sama": x["kategori_sama"].eq(True).sum(),
+                "selisih_lebih_kecil": (lebar[clahe] < lebar[not clahe]).sum(),
+            })
+    return pd.DataFrame(baris)
 
 
 def uji_propagasi_galat(mae, n=10000):
@@ -186,6 +208,7 @@ if __name__ == "__main__":
         "3_hasil_citra": dasar,
         "4_ketahanan_rinci": rinci,
         "4_ketahanan_ringkas": ringkas_ketahanan(rinci),
+        "4_ketahanan_berpasangan": ringkas_berpasangan(rinci),
         "5a_galat_literatur": uji_propagasi_galat(MAE_LITERATUR),
         "5b_galat_uji_ketahanan": uji_propagasi_galat(mae_uji),
     }
